@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gateway</title>
+    <style>
+        body {
+            background-color: #07050a;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #login-screen, #identity-screen {
+            text-align: center;
+            transition: opacity 0.5s ease;
+            z-index: 10;
+        }
+
+        input[type="password"] {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #444;
+            color: #fff;
+            font-size: 1.2rem;
+            padding: 10px;
+            text-align: center;
+            outline: none;
+            transition: border-bottom 0.3s ease, box-shadow 0.3s ease;
+            width: 200px;
+            letter-spacing: 2px;
+        }
+
+        input[type="password"]:focus {
+            border-bottom: 1px solid #8b0000; 
+            box-shadow: 0 4px 15px rgba(139, 0, 0, 0.2);
+        }
+
+        .setup-btn {
+            background: rgba(20, 20, 25, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            padding: 12px 30px;
+            margin: 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+        .setup-btn:hover {
+            border-color: #8b0000;
+            box-shadow: 0 0 10px rgba(139, 0, 0, 0.4);
+        }
+
+        #chat-interface {
+            display: none;
+            opacity: 0;
+            transition: opacity 1s ease;
+            width: 100%;
+            height: 100vh;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(180deg, #09070e 0%, #040306 100%);
+        }
+
+        .chat-header {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.9rem;
+            letter-spacing: 4px;
+            color: #555;
+            text-transform: uppercase;
+        }
+
+        .chat-box {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 75%;
+            padding: 12px 18px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            word-wrap: break-word;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            animation: fadeInMessage 0.3s ease forwards;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        @keyframes fadeInMessage {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .my-message {
+            align-self: flex-end;
+            background: rgba(20, 20, 25, 0.8);
+            border: 1px solid rgba(139, 0, 0, 0.3); 
+            border-bottom-right-radius: 4px;
+            color: #ddd;
+        }
+
+        .her-message {
+            align-self: flex-start;
+            background: rgba(30, 25, 40, 0.6); 
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom-left-radius: 4px;
+            backdrop-filter: blur(10px); 
+            color: #eee;
+        }
+
+        /* Styling for the audio player */
+        .message audio {
+            max-width: 250px;
+            height: 40px;
+            outline: none;
+            border-radius: 20px;
+        }
+
+        .input-area {
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .message-input {
+            flex-grow: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 12px 20px;
+            color: #fff;
+            outline: none;
+            transition: border 0.3s ease;
+        }
+
+        .message-input:focus {
+            border: 1px solid rgba(139, 0, 0, 0.5);
+        }
+
+        .mic-btn {
+            background: transparent;
+            border: none;
+            color: #555;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .mic-btn:hover { color: #8b0000; }
+        
+        /* Pulse animation for active recording */
+        .recording {
+            color: #ff0000 !important;
+            animation: pulse 1s infinite;
+            transform: scale(1.1);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        .send-btn {
+            background: transparent;
+            border: none;
+            color: #8b0000;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-weight: bold;
+            padding: 5px 10px;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <input type="password" id="secret-key" placeholder="..." autocomplete="off">
+    </div>
+
+    <div id="identity-screen" class="hidden">
+        <h3 style="font-weight: 300; letter-spacing: 2px;">WHO IS INITIALIZING?</h3>
+        <button class="setup-btn" onclick="setIdentity('Kunal')">Kunal</button>
+        <button class="setup-btn" onclick="setIdentity('Isha')">Isha</button>
+    </div>
+
+    <div id="chat-interface" class="hidden">
+        <div class="chat-header">Midnight</div>
+        <div class="chat-box" id="chat-box"></div>
+
+        <div class="input-area">
+            <button class="mic-btn" id="mic-btn" title="Click to record, click again to send">🎤</button>
+            <input type="text" class="message-input" id="message-input" placeholder="Type a message..." autocomplete="off">
+            <button class="send-btn" id="send-btn">➔</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+
+        // Your exact Firebase setup keys
+        const firebaseConfig = {
+            apiKey: "AIzaSyAzRxnodOIpm7r_t4NnT7lk5hqBOgvmx6A",
+            authDomain: "midnight-chat-d3586.firebaseapp.com",
+            projectId: "midnight-chat-d3586",
+            storageBucket: "midnight-chat-d3586.firebasestorage.app",
+            messagingSenderId: "731113771103",
+            appId: "1:731113771103:web:930880de5c14740a2d4bea"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const passwordInput = document.getElementById('secret-key');
+        const loginScreen = document.getElementById('login-screen');
+        const identityScreen = document.getElementById('identity-screen');
+        const chatInterface = document.getElementById('chat-interface');
+        const messageInput = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+        const micBtn = document.getElementById('mic-btn');
+        const chatBox = document.getElementById('chat-box');
+
+        // Login Logic
+        passwordInput.addEventListener('keyup', function(event) {
+            if (event.key === 'Enter') {
+                if (passwordInput.value.toLowerCase() === 'only us') {
+                    fadeTransition(loginScreen, () => {
+                        if (!localStorage.getItem('chat_user')) {
+                            identityScreen.classList.remove('hidden');
+                        } else {
+                            showChatInterface();
+                        }
+                    });
+                } else {
+                    passwordInput.value = '';
+                }
+            }
+        });
+
+        window.setIdentity = function(name) {
+            localStorage.setItem('chat_user', name);
+            fadeTransition(identityScreen, () => {
+                showChatInterface();
+            });
+        };
+
+        function showChatInterface() {
+            chatInterface.classList.remove('hidden');
+            setTimeout(() => {
+                chatInterface.style.opacity = '1';
+                messageInput.focus();
+                loadMessages(); 
+            }, 50);
+        }
+
+        function fadeTransition(elementToHide, callback) {
+            elementToHide.style.opacity = '0';
+            setTimeout(() => {
+                elementToHide.classList.add('hidden');
+                callback();
+            }, 500);
+        }
+
+        // Send Text Message
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            const senderName = localStorage.getItem('chat_user');
+            
+            if (text === '') return;
+            messageInput.value = ''; 
+
+            try {
+                await addDoc(collection(db, "messages"), {
+                    text: text,
+                    type: 'text', // Labeling it so the app knows it's text
+                    sender: senderName,
+                    createdAt: serverTimestamp()
+                });
+            } catch (error) {
+                console.error("Transmission error: ", error);
+            }
+        }
+
+        // --- MICROPHONE LOGIC ---
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        micBtn.addEventListener('click', async () => {
+            if (!isRecording) {
+                // START RECORDING
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+
+                    mediaRecorder.ondataavailable = event => {
+                        if (event.data.size > 0) {
+                            audioChunks.push(event.data);
+                        }
+                    };
+
+                    mediaRecorder.onstop = () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        
+                        // Translate the audio file into a Base64 Text String
+                        const reader = new FileReader();
+                        reader.readAsDataURL(audioBlob);
+                        reader.onloadend = async () => {
+                            const base64AudioMessage = reader.result;
+                            const senderName = localStorage.getItem('chat_user');
+
+                            // Send the "text" to Firestore
+                            await addDoc(collection(db, "messages"), {
+                                audioData: base64AudioMessage,
+                                type: 'audio', // Labeling it so the app knows to build an audio player
+                                sender: senderName,
+                                createdAt: serverTimestamp()
+                            });
+                        };
+
+                        // Shut off the red recording light in the browser tab
+                        stream.getTracks().forEach(track => track.stop());
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    micBtn.classList.add('recording'); // Make mic pulse red
+                } catch (err) {
+                    console.error("Microphone access denied:", err);
+                    alert("Please allow microphone permissions in your browser to send voice notes!");
+                }
+            } else {
+                // STOP RECORDING & SEND
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording'); // Stop pulsing
+            }
+        });
+
+        // Render Messages (WITH THE HISTORY FIX INCLUDED)
+        function loadMessages() {
+            const q = query(collection(db, "messages"), orderBy("createdAt", "asc"));
+            const currentUser = localStorage.getItem('chat_user');
+
+            onSnapshot(q, (snapshot) => {
+                chatBox.innerHTML = ''; 
+                
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    
+                    // The Fix: If an older message doesn't have a label, assume it's text
+                    const msgType = data.type || 'text'; 
+
+                    const msgDiv = document.createElement('div');
+                    msgDiv.classList.add('message');
+                    msgDiv.classList.add(data.sender === currentUser ? 'my-message' : 'her-message');
+
+                    if (msgType === 'text' && data.text) {
+                        msgDiv.textContent = data.text;
+                    } 
+                    else if (msgType === 'audio' && data.audioData) {
+                        msgDiv.innerHTML = `<audio src="${data.audioData}" controls></audio>`;
+                    }
+
+                    // Only put the bubble on the screen if it actually has content inside it
+                    if (msgDiv.innerHTML !== '') {
+                        chatBox.appendChild(msgDiv);
+                    }
+                });
+                
+                // Auto-scroll to bottom
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, (error) => {
+                console.error("Error loading history: ", error);
+            });
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
